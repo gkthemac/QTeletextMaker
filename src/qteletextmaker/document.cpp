@@ -111,6 +111,27 @@ void TeletextDocument::clear()
 	}
 }
 
+int TeletextDocument::numberOfSubPages() const
+{
+	return m_subPages.size();
+}
+
+LevelOnePage* TeletextDocument::subPage(int p) const
+{
+	return m_subPages[p];
+}
+
+LevelOnePage* TeletextDocument::currentSubPage() const
+{
+	return m_subPages[m_currentSubPageIndex];
+}
+
+int TeletextDocument::currentSubPageIndex() const
+{
+	return m_currentSubPageIndex;
+}
+
+
 void TeletextDocument::selectSubPageIndex(int newSubPageIndex, bool forceRefresh)
 {
 	// forceRefresh overrides "beyond the last subpage" check, so inserting a subpage after the last one still shows - dangerous workaround?
@@ -232,6 +253,11 @@ void TeletextDocument::loadMetaData(QVariantHash const &metadata)
 	}
 }
 
+int TeletextDocument::pageNumber() const
+{
+	return m_pageNumber;
+}
+
 void TeletextDocument::setPageNumber(int pageNumber)
 {
 	// If the magazine number was changed, we need to update the relative magazine numbers in FastText
@@ -267,6 +293,11 @@ void TeletextDocument::setPageNumberFromString(QString pageNumberString)
 	setPageNumber(pageNumberRead);
 }
 
+QString TeletextDocument::description() const
+{
+	return m_description;
+}
+
 void TeletextDocument::setDescription(QString newDescription)
 {
 	m_description = newDescription;
@@ -276,6 +307,26 @@ void TeletextDocument::setFastTextLinkPageNumberOnAllSubPages(int linkNumber, in
 {
 	for (auto &subPage : m_subPages)
 		subPage->setFastTextLinkPageNumber(linkNumber, pageNumber);
+}
+
+QUndoStack* TeletextDocument::undoStack() const
+{
+	return m_undoStack;
+}
+
+ClutModel* TeletextDocument::clutModel() const
+{
+	return m_clutModel;
+}
+
+int TeletextDocument::cursorRow() const
+{
+	return m_cursorRow;
+}
+
+int TeletextDocument::cursorColumn() const
+{
+	return m_cursorColumn;
 }
 
 void TeletextDocument::cursorUp(bool shiftKey)
@@ -364,11 +415,61 @@ void TeletextDocument::moveCursor(int cursorRow, int cursorColumn, bool selectio
 	emit cursorMoved();
 }
 
+bool TeletextDocument::rowZeroAllowed() const
+{
+	return m_rowZeroAllowed;
+}
+
 void TeletextDocument::setRowZeroAllowed(bool allowed)
 {
 	m_rowZeroAllowed = allowed;
 	if (m_cursorRow == 0 && !allowed)
 		cursorDown();
+}
+
+int TeletextDocument::selectionTopRow() const
+{
+	return m_selectionCornerRow == -1 ? m_cursorRow : qMin(m_selectionCornerRow, m_cursorRow);
+}
+
+int TeletextDocument::selectionBottomRow() const
+{
+	return qMax(m_selectionCornerRow, m_cursorRow);
+}
+
+int TeletextDocument::selectionLeftColumn() const
+{
+	return m_selectionCornerColumn == -1 ? m_cursorColumn : qMin(m_selectionCornerColumn, m_cursorColumn);
+}
+
+int TeletextDocument::selectionRightColumn() const
+{
+	return qMax(m_selectionCornerColumn, m_cursorColumn);
+}
+
+int TeletextDocument::selectionWidth() const
+{
+	return m_selectionCornerColumn == -1 ? 1 : selectionRightColumn() - selectionLeftColumn() + 1;
+}
+
+int TeletextDocument::selectionHeight() const
+{
+	return m_selectionCornerRow == -1 ? 1 : selectionBottomRow() - selectionTopRow() + 1;
+}
+
+bool TeletextDocument::selectionActive() const
+{
+	return m_selectionSubPage == currentSubPage();
+}
+
+int TeletextDocument::selectionCornerRow() const
+{
+	return m_selectionCornerRow == -1 ? m_cursorRow : m_selectionCornerRow;
+}
+
+int TeletextDocument::selectionCornerColumn() const
+{
+	return m_selectionCornerColumn == -1 ? m_cursorColumn : m_selectionCornerColumn;
 }
 
 void TeletextDocument::setSelectionCorner(int row, int column)

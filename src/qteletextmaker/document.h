@@ -54,10 +54,10 @@ public:
 	bool isEmpty() const;
 	void clear();
 
-	int numberOfSubPages() const { return m_subPages.size(); }
-	LevelOnePage* subPage(int p) const { return m_subPages[p]; }
-	LevelOnePage* currentSubPage() const { return m_subPages[m_currentSubPageIndex]; }
-	int currentSubPageIndex() const { return m_currentSubPageIndex; }
+	int numberOfSubPages() const;
+	LevelOnePage* subPage(int p) const;
+	LevelOnePage* currentSubPage() const;
+	int currentSubPageIndex() const;
 	void selectSubPageIndex(int newSubPageIndex, bool refresh=false);
 	void selectSubPageNext();
 	void selectSubPagePrevious();
@@ -67,32 +67,32 @@ public:
 	void unDeleteSubPageFromRecycle(int subPage);
 	void loadFromList(QList<PageBase> const &subPageList);
 	void loadMetaData(QVariantHash const &metadata);
-	int pageNumber() const { return m_pageNumber; }
+	int pageNumber() const;
 	void setPageNumber(int pageNumber);
 	void setPageNumberFromString(QString pageNumberString);
-	QString description() const { return m_description; }
+	QString description() const;
 	void setDescription(QString newDescription);
 	void setFastTextLinkPageNumberOnAllSubPages(int linkNumber, int pageNumber);
-	QUndoStack *undoStack() const { return m_undoStack; }
-	ClutModel *clutModel() const { return m_clutModel; }
-	int cursorRow() const { return m_cursorRow; }
-	int cursorColumn() const { return m_cursorColumn; }
+	QUndoStack* undoStack() const;
+	ClutModel* clutModel() const;
+	int cursorRow() const;
+	int cursorColumn() const;
 	void cursorUp(bool shiftKey=false);
 	void cursorDown(bool shiftKey=false);
 	void cursorLeft(bool shiftKey=false);
 	void cursorRight(bool shiftKey=false);
 	void moveCursor(int cursorRow, int cursorColumn, bool selectionInProgress=false);
-	bool rowZeroAllowed() const { return m_rowZeroAllowed; };
+	bool rowZeroAllowed() const;
 	void setRowZeroAllowed(bool allowed);
-	int selectionTopRow() const { return m_selectionCornerRow == -1 ? m_cursorRow : qMin(m_selectionCornerRow, m_cursorRow); }
-	int selectionBottomRow() const { return qMax(m_selectionCornerRow, m_cursorRow); }
-	int selectionLeftColumn() const { return m_selectionCornerColumn == -1 ? m_cursorColumn : qMin(m_selectionCornerColumn, m_cursorColumn); }
-	int selectionRightColumn() const { return qMax(m_selectionCornerColumn, m_cursorColumn); }
-	int selectionWidth() const { return m_selectionCornerColumn == -1 ? 1 : selectionRightColumn() - selectionLeftColumn() + 1; }
-	int selectionHeight() const { return m_selectionCornerRow == -1 ? 1 : selectionBottomRow() - selectionTopRow() + 1; }
-	bool selectionActive() const { return m_selectionSubPage == currentSubPage(); }
-	int selectionCornerRow() const { return m_selectionCornerRow == -1 ? m_cursorRow : m_selectionCornerRow; }
-	int selectionCornerColumn() const { return m_selectionCornerColumn == -1 ? m_cursorColumn : m_selectionCornerColumn; }
+	int selectionTopRow() const;
+	int selectionBottomRow() const;
+	int selectionLeftColumn() const;
+	int selectionRightColumn() const;
+	int selectionWidth() const;
+	int selectionHeight() const;
+	bool selectionActive() const;
+	int selectionCornerRow() const;
+	int selectionCornerColumn() const;
 	void setSelectionCorner(int row, int column);
 	void setSelection(int topRow, int leftColumn, int bottomRow, int rightColumn);
 	void cancelSelection();

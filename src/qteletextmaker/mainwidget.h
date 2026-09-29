@@ -43,20 +43,20 @@ class TeletextWidget : public QFrame
 public:
 	TeletextWidget(QFrame *parent = 0);
 	~TeletextWidget();
-	void setCharacter(unsigned char newCharacter);
-	void toggleCharacterBit(unsigned char bitToToggle);
-	bool insertMode() const { return m_insertMode; };
-	void setInsertMode(bool insertMode);
-	bool showControlCodes() const { return m_pageRender.showControlCodes(); };
-	int flashTiming() const { return m_flashTiming; };
-
-	QSize sizeHint() { return QSize(480+(pageDecode()->leftSidePanelColumns()+pageDecode()->rightSidePanelColumns())*12, 250); }
 
 	void inputMethodEvent(QInputMethodEvent *event) override;
+	QSize sizeHint();
 
-	TeletextDocument* document() const { return m_teletextDocument; }
-	TeletextPageDecode *pageDecode() { return &m_pageDecode; }
-	TeletextPageRender *pageRender() { return &m_pageRender; }
+	TeletextDocument* document() const;
+	TeletextPageDecode* pageDecode();
+	TeletextPageRender* pageRender();
+
+	void setCharacter(unsigned char newCharacter);
+	void toggleCharacterBit(unsigned char bitToToggle);
+	bool insertMode() const;
+	void setInsertMode(bool insertMode);
+	bool showControlCodes() const;
+	int flashTiming() const;
 
 signals:
 	void sizeChanged();
@@ -124,7 +124,7 @@ class LevelOneScene : public QGraphicsScene
 public:
 	LevelOneScene(QWidget *levelOneWidget, QObject *parent = nullptr);
 	void setBorderDimensions(int sceneWidth, int sceneHeight, int widgetWidth, int leftSidePanelColumns, int rightSidePanelColumns);
-	QGraphicsRectItem *cursorRectItem() const { return m_cursorRectItem; }
+	QGraphicsRectItem* cursorRectItem() const;
 
 public slots:
 	void updateCursor();

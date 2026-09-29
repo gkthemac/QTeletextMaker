@@ -86,6 +86,26 @@ void TeletextWidget::inputMethodEvent(QInputMethodEvent* event)
 	event->accept();
 }
 
+QSize TeletextWidget::sizeHint()
+{
+	return QSize(480+(pageDecode()->leftSidePanelColumns()+pageDecode()->rightSidePanelColumns())*12, 250);
+}
+
+TeletextDocument* TeletextWidget::document() const
+{
+	return m_teletextDocument;
+}
+
+TeletextPageDecode* TeletextWidget::pageDecode()
+{
+	return &m_pageDecode;
+}
+
+TeletextPageRender* TeletextWidget::pageRender()
+{
+	return &m_pageRender;
+}
+
 void TeletextWidget::subPageSelected()
 {
 	m_levelOnePage = m_teletextDocument->currentSubPage();
@@ -125,6 +145,11 @@ void TeletextWidget::paintEvent(QPaintEvent *event)
 	emit fullScreenColourChanged(m_pageDecode.fullScreenQColor());
 	for (int r=0; r<25; r++)
 		emit fullRowColourChanged(r, m_pageDecode.fullRowQColor(r));
+}
+
+int TeletextWidget::flashTiming() const
+{
+	return m_flashTiming;
 }
 
 void TeletextWidget::updateFlashTimer(int newFlashTimer)
@@ -168,6 +193,11 @@ void TeletextWidget::resumeFlash()
 		m_flashTimer.start((m_flashTiming == 1) ? 500 : 167, this);
 }
 
+bool TeletextWidget::insertMode() const
+{
+	return m_insertMode;
+}
+
 void TeletextWidget::setInsertMode(bool insertMode)
 {
 	m_insertMode = insertMode;
@@ -177,6 +207,11 @@ void TeletextWidget::setReveal(bool reveal)
 {
 	m_pageRender.setReveal(reveal);
 	update();
+}
+
+bool TeletextWidget::showControlCodes() const
+{
+	return m_pageRender.showControlCodes();
 }
 
 void TeletextWidget::setShowControlCodes(bool showControlCodes)
@@ -753,6 +788,11 @@ void LevelOneScene::setBorderDimensions(int sceneWidth, int sceneHeight, int wid
 		m_fullRowLeftRectItem[r]->setRect(0, topBottomBorders+r*10, leftRightBorders+1, 10);
 		m_fullRowRightRectItem[r]->setRect(sceneWidth-leftRightBorders-1, topBottomBorders+r*10, leftRightBorders+1, 10);
 	}
+}
+
+QGraphicsRectItem* LevelOneScene::cursorRectItem() const
+{
+	return m_cursorRectItem;
 }
 
 void LevelOneScene::updateCursor()
