@@ -96,11 +96,24 @@ public:
 	void setSelectionCorner(int row, int column);
 	void setSelection(int topRow, int leftColumn, int bottomRow, int rightColumn);
 	void cancelSelection();
+	void setMarginsToSelection();
+	void setMargins(int topRow, int leftColumn, int bottomRow, int rightColumn);
+	void clearMargins();
+	void moveCursorIntoMargins();
+	int marginTopRow() const;
+	int marginBottomRow() const;
+	int marginLeftColumn() const;
+	int marginRightColumn() const;
+	int marginWidth() const;
+	int marginHeight() const;
+	bool marginActive() const;
+	bool previousMarginAvail() const;
 	int levelRequired() const;
 
 signals:
 	void cursorMoved();
 	void selectionMoved();
+	void marginChanged();
 	void colourChanged(int i);
 	void dClutChanged(bool g, int m, int i);
 	void pageOptionsChanged();
@@ -117,6 +130,10 @@ private:
 	QList<LevelOnePage *> m_recycleSubPages;
 	QUndoStack *m_undoStack;
 	int m_cursorRow, m_cursorColumn, m_selectionCornerRow, m_selectionCornerColumn;
+	int m_marginTop, m_marginBottom, m_marginLeft, m_marginRight;
+	bool m_marginActive;
+	int m_prevMarginTop, m_prevMarginBottom, m_prevMarginLeft, m_prevMarginRight;
+	bool m_prevMargin;
 	bool m_rowZeroAllowed;
 	LevelOnePage *m_selectionSubPage;
 	ClutModel *m_clutModel;

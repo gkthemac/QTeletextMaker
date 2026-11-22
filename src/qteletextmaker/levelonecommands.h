@@ -34,9 +34,13 @@ public:
 protected:
 	QByteArrayList storeCharacters(int topRow, int leftColumn, int bottomRow, int rightColumn);
 	void retrieveCharacters(int topRow, int leftColumn, const QByteArrayList &oldChars);
+	void updateMargins();
 
 	TeletextDocument *m_teletextDocument;
 	int m_subPageIndex, m_row, m_column;
+	bool m_marginActive;
+	int m_marginTop, m_marginBottom, m_marginLeft, m_marginRight;
+
 	bool m_firstDo;
 };
 
@@ -238,6 +242,7 @@ public:
 private:
 	bool m_copyRow;
 	unsigned char m_deletedBottomRow[40];
+	int m_marginAffectedBottom;
 };
 
 class DeleteRowCommand : public LevelOneCommand
@@ -250,6 +255,7 @@ public:
 
 private:
 	unsigned char m_deletedRow[40];
+	int m_marginAffectedBottom;
 };
 
 #ifndef QT_NO_CLIPBOARD

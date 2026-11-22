@@ -70,6 +70,12 @@ TeletextDocument::TeletextDocument()
 	m_rowZeroAllowed = false;
 	m_selectionCornerRow = m_selectionCornerColumn = -1;
 	m_selectionSubPage = nullptr;
+	m_marginTop = 1;
+	m_marginBottom = 24;
+	m_marginLeft = 0;
+	m_marginRight = 39;
+	m_marginActive = false;
+	m_prevMargin = false;
 
 	m_clutModel = new ClutModel;
 	m_clutModel->setSubPage(m_subPages[0]);
@@ -334,8 +340,8 @@ void TeletextDocument::cursorUp(bool shiftKey)
 	if (shiftKey && !selectionActive())
 		setSelectionCorner(m_cursorRow, m_cursorColumn);
 
-	if (--m_cursorRow == 0 - (int)m_rowZeroAllowed)
-		m_cursorRow = 24;
+	if (--m_cursorRow == m_marginTop-1)
+		m_cursorRow = m_marginBottom;
 
 	if (shiftKey)
 		emit selectionMoved();
@@ -350,8 +356,8 @@ void TeletextDocument::cursorDown(bool shiftKey)
 	if (shiftKey && !selectionActive())
 		setSelectionCorner(m_cursorRow, m_cursorColumn);
 
-	if (++m_cursorRow == 25)
-		m_cursorRow = (int)!m_rowZeroAllowed;
+	if (++m_cursorRow == m_marginBottom+1)
+		m_cursorRow = m_marginTop;
 
 	if (shiftKey)
 		emit selectionMoved();
@@ -366,8 +372,8 @@ void TeletextDocument::cursorLeft(bool shiftKey)
 	if (shiftKey && !selectionActive())
 		setSelectionCorner(m_cursorRow, m_cursorColumn);
 
-	if (--m_cursorColumn == -1) {
-		m_cursorColumn = 39;
+	if (--m_cursorColumn == m_marginLeft-1) {
+		m_cursorColumn = m_marginRight;
 		cursorUp(shiftKey);
 	}
 
@@ -384,8 +390,8 @@ void TeletextDocument::cursorRight(bool shiftKey)
 	if (shiftKey && !selectionActive())
 		setSelectionCorner(m_cursorRow, m_cursorColumn);
 
-	if (++m_cursorColumn == 40) {
-		m_cursorColumn = 0;
+	if (++m_cursorColumn == m_marginRight+1) {
+		m_cursorColumn = m_marginLeft;
 		cursorDown(shiftKey);
 	}
 
@@ -402,10 +408,22 @@ void TeletextDocument::moveCursor(int cursorRow, int cursorColumn, bool selectio
 	if (selectionInProgress && !selectionActive())
 		setSelectionCorner(m_cursorRow, m_cursorColumn);
 
-	if (cursorRow != -1)
-		m_cursorRow = cursorRow;
-	if (cursorColumn != -1)
-		m_cursorColumn = cursorColumn;
+	if (cursorRow != -1) {
+		if (cursorRow < m_marginTop)
+			m_cursorRow = m_marginTop;
+		else if (cursorRow > m_marginBottom)
+			m_cursorRow = m_marginBottom;
+		else
+			m_cursorRow = cursorRow;
+	}
+	if (cursorColumn != -1) {
+		if (cursorColumn < m_marginLeft)
+			m_cursorColumn = m_marginLeft;
+		else if (cursorColumn > m_marginRight)
+			m_cursorColumn = m_marginRight;
+		else
+			m_cursorColumn = cursorColumn;
+	}
 
 	if (selectionInProgress)
 		emit selectionMoved();
@@ -423,6 +441,9 @@ bool TeletextDocument::rowZeroAllowed() const
 void TeletextDocument::setRowZeroAllowed(bool allowed)
 {
 	m_rowZeroAllowed = allowed;
+
+	if (!m_marginActive)
+		m_marginTop = (int)!m_rowZeroAllowed;
 	if (m_cursorRow == 0 && !allowed)
 		cursorDown();
 }
@@ -504,6 +525,141 @@ void TeletextDocument::cancelSelection()
 		emit selectionMoved();
 		m_selectionCornerRow = m_selectionCornerColumn = -1;
 	}
+}
+
+void TeletextDocument::setMarginsToSelection()
+{
+	if (m_marginActive) {
+		m_marginActive = false;
+
+		m_prevMarginTop = m_marginTop;
+		m_prevMarginBottom = m_marginBottom;
+		m_prevMarginLeft = m_marginLeft;
+		m_prevMarginRight = m_marginRight;
+		m_prevMargin = true;
+
+		m_marginTop = (int)!m_rowZeroAllowed;
+		m_marginBottom = 24;
+		m_marginLeft = 0;
+		m_marginRight = 39;
+
+		emit marginChanged();
+	} else if (m_selectionSubPage != nullptr && selectionHeight() > 1 && selectionWidth() > 1) {
+		m_marginActive = true;
+
+		m_marginTop = selectionTopRow();
+		m_marginBottom = selectionBottomRow();
+		m_marginLeft = selectionLeftColumn();
+		m_marginRight = selectionRightColumn();
+
+		cancelSelection();
+
+		m_cursorRow = m_marginTop;
+		m_cursorColumn = m_marginLeft;
+
+		emit cursorMoved();
+		emit marginChanged();
+	} else if (m_prevMargin) {
+		m_marginActive = true;
+
+		m_marginTop = m_prevMarginTop;
+		m_marginBottom = m_prevMarginBottom;
+		m_marginLeft = m_prevMarginLeft;
+		m_marginRight = m_prevMarginRight;
+
+		emit marginChanged();
+
+		moveCursorIntoMargins();
+	}
+}
+
+void TeletextDocument::setMargins(int topRow, int leftColumn, int bottomRow, int rightColumn)
+{
+	m_marginActive = true;
+
+	m_marginTop = topRow;
+	m_marginBottom = bottomRow;
+	m_marginLeft = leftColumn;
+	m_marginRight = rightColumn;
+
+	emit marginChanged();
+
+	moveCursorIntoMargins();
+}
+
+void TeletextDocument::clearMargins()
+{
+	m_marginActive = false;
+
+	m_marginTop = (int)!m_rowZeroAllowed;
+	m_marginBottom = 24;
+	m_marginLeft = 0;
+	m_marginRight = 39;
+
+	emit marginChanged();
+}
+
+void TeletextDocument::moveCursorIntoMargins()
+{
+	bool cursorOutside = false;
+
+	if (m_cursorRow < m_marginTop) {
+		m_cursorRow = m_marginTop;
+		cursorOutside = true;
+	} else if (m_cursorRow > m_marginBottom) {
+		m_cursorRow = m_marginBottom;
+		cursorOutside = true;
+	}
+	if (m_cursorColumn < m_marginLeft) {
+		m_cursorColumn = m_marginLeft;
+		cursorOutside = true;
+	} else if (m_cursorColumn > m_marginRight) {
+		m_cursorColumn = m_marginRight;
+		cursorOutside = true;
+	}
+
+	if (cursorOutside)
+		emit cursorMoved();
+}
+
+int TeletextDocument::marginTopRow() const
+{
+	return m_marginTop;
+}
+
+int TeletextDocument::marginBottomRow() const
+{
+	return m_marginBottom;
+}
+
+int TeletextDocument::marginLeftColumn() const
+{
+	return m_marginLeft;
+}
+
+int TeletextDocument::marginRightColumn() const
+{
+	return m_marginRight;
+}
+
+int TeletextDocument::marginWidth() const
+{
+	return marginRightColumn() - marginLeftColumn() + 1;
+}
+
+int TeletextDocument::marginHeight() const
+{
+	return marginBottomRow() - marginTopRow() + 1;
+}
+
+bool TeletextDocument::marginActive() const
+{
+	return m_marginActive;
+}
+
+bool TeletextDocument::previousMarginAvail() const
+{
+	return m_prevMargin;
 }
 
 int TeletextDocument::levelRequired() const

@@ -605,14 +605,14 @@ QPair<int, int> TeletextWidget::mouseToRowAndColumn(const QPoint &mousePosition)
 	int column = mousePosition.x() / 12 - m_pageDecode.leftSidePanelColumns();
 	const int topRow = (int)!m_teletextDocument->rowZeroAllowed();
 
-	if (row < topRow)
-		row = topRow;
-	if (row > 24)
-		row = 24;
-	if (column < 0)
-		column = 0;
-	if (column > 39)
-		column = 39;
+	if (row < m_teletextDocument->marginTopRow())
+		row = m_teletextDocument->marginTopRow();
+	if (row > m_teletextDocument->marginBottomRow())
+		row = m_teletextDocument->marginBottomRow();
+	if (column < m_teletextDocument->marginLeftColumn())
+		column = m_teletextDocument->marginLeftColumn();
+	if (column > m_teletextDocument->marginRightColumn())
+		column = m_teletextDocument->marginRightColumn();
 	return qMakePair(row, column);
 }
 
@@ -737,6 +737,14 @@ LevelOneScene::LevelOneScene(QWidget *levelOneWidget, QObject *parent) : QGraphi
 			}
 	}
 
+	m_marginPathItem = new QGraphicsPathItem;
+	m_marginPathItem->setVisible(false);
+
+	m_marginPathItem->setPen(QPen(QColor(224, 224, 224), 2));
+	m_marginPathItem->setBrush(QBrush(QColor(96, 96, 96, 128)));
+
+	addItem(m_marginPathItem);
+
 	installEventFilter(this);
 }
 
@@ -758,6 +766,7 @@ void LevelOneScene::setBorderDimensions(int sceneWidth, int sceneHeight, int wid
 
 	updateCursor();
 	updateSelection();
+	updateMargin();
 
 	// Grid for right side panel
 	for (int c=0; c<16; c++)
@@ -810,6 +819,28 @@ void LevelOneScene::updateSelection()
 	m_selectionRectItem->setRect(m_mainGridItemGroup->pos().x() + static_cast<TeletextWidget *>(m_levelOneProxyWidget->widget())->document()->selectionLeftColumn()*12, m_mainGridItemGroup->pos().y() + static_cast<TeletextWidget *>(m_levelOneProxyWidget->widget())->document()->selectionTopRow()*10, static_cast<TeletextWidget *>(m_levelOneProxyWidget->widget())->document()->selectionWidth()*12-1, static_cast<TeletextWidget *>(m_levelOneProxyWidget->widget())->document()->selectionHeight()*10-1);
 
 	m_selectionRectItem->setVisible(true);
+}
+
+void LevelOneScene::updateMargin()
+{
+	if (!static_cast<TeletextWidget *>(m_levelOneProxyWidget->widget())->document()->marginActive()) {
+		m_marginPathItem->setVisible(false);
+		return;
+	}
+
+	QPainterPath path;
+
+	// The initial grey shaded rectangle that we punch a rectanglar hole in
+	// to indicate the margin.
+	// The hole is outlined by a white line but there's an additional white line
+	// surrounding the shaded rectangle. Hopefully these dimensions will be so far
+	// over the edge that it won't be seen.
+	path.addRect(-2000, -2000, width() + 4000, height() + 4000);
+
+	path.addRect(m_mainGridItemGroup->pos().x() + static_cast<TeletextWidget *>(m_levelOneProxyWidget->widget())->document()->marginLeftColumn()*12 - 1, m_mainGridItemGroup->pos().y() + static_cast<TeletextWidget *>(m_levelOneProxyWidget->widget())->document()->marginTopRow()*10 - 1, static_cast<TeletextWidget *>(m_levelOneProxyWidget->widget())->document()->marginWidth()*12 + 2, static_cast<TeletextWidget *>(m_levelOneProxyWidget->widget())->document()->marginHeight()*10 + 2);
+
+	m_marginPathItem->setPath(path);
+	m_marginPathItem->setVisible(true);
 }
 
 void LevelOneScene::setRenderMode(TeletextPageRender::RenderMode renderMode)

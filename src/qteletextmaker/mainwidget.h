@@ -117,6 +117,7 @@ private:
 	QPair<int, int> mouseToRowAndColumn(const QPoint &mousePosition);
 };
 
+
 class LevelOneScene : public QGraphicsScene
 {
 	Q_OBJECT
@@ -129,6 +130,7 @@ public:
 public slots:
 	void updateCursor();
 	void updateSelection();
+	void updateMargin();
 	void setRenderMode(TeletextPageRender::RenderMode renderMode);
 	void toggleGrid(bool gridOn);
 	void toggleRowZeroAllowed(bool allowed);
@@ -152,6 +154,7 @@ private:
 	QGraphicsRectItem *m_cursorRectItem, *m_selectionRectItem;
 	QGraphicsItemGroup *m_mainGridItemGroup, *m_rowZeroGridItemGroup, *m_sidePanelGridItemGroup[32];
 	bool m_grid, m_sidePanelGridNeeded[32];
+	QGraphicsPathItem *m_marginPathItem;
 };
 
 #endif

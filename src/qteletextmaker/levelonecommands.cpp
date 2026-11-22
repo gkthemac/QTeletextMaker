@@ -35,9 +35,28 @@ LevelOneCommand::LevelOneCommand(TeletextDocument *teletextDocument, QUndoComman
 {
 	m_teletextDocument = teletextDocument;
 	m_subPageIndex = teletextDocument->currentSubPageIndex();
+
 	m_row = teletextDocument->cursorRow();
 	m_column = teletextDocument->cursorColumn();
+
+	m_marginActive = teletextDocument->marginActive();
+	m_marginTop = teletextDocument->marginTopRow();
+	m_marginBottom = teletextDocument->marginBottomRow();
+	m_marginLeft = teletextDocument->marginLeftColumn();
+	m_marginRight = teletextDocument->marginRightColumn();
+
 	m_firstDo = true;
+}
+
+void LevelOneCommand::updateMargins()
+{
+	if (m_teletextDocument->marginActive() == m_marginActive && m_teletextDocument->marginTopRow() == m_marginTop && m_teletextDocument->marginBottomRow() == m_marginBottom && m_teletextDocument->marginLeftColumn() == m_marginLeft && m_teletextDocument->marginRightColumn() == m_marginRight)
+		return;
+
+	if (m_marginActive)
+		m_teletextDocument->setMargins(m_marginTop, m_marginLeft, m_marginBottom, m_marginRight);
+	else
+		m_teletextDocument->clearMargins();
 }
 
 QByteArrayList LevelOneCommand::storeCharacters(int topRow, int leftColumn, int bottomRow, int rightColumn)
@@ -108,7 +127,7 @@ void TypeCharacterCommand::redo()
 	if (m_firstDo) {
 		if (m_insertMode) {
 			// Insert - Move characters rightwards
-			for (int c=39; c>m_columnEnd; c--)
+			for (int c=m_marginRight; c>m_columnEnd; c--)
 				m_newRowContents[c] = m_newRowContents[c-1];
 		}
 		m_newRowContents[m_columnEnd] = m_newCharacter;
@@ -117,6 +136,7 @@ void TypeCharacterCommand::redo()
 	for (int c=0; c<40; c++)
 		m_teletextDocument->currentSubPage()->setCharacter(m_row, c, m_newRowContents[c]);
 
+	updateMargins();
 	m_teletextDocument->moveCursor(m_row, m_columnEnd);
 	m_teletextDocument->cursorRight();
 	emit m_teletextDocument->contentsChanged();
@@ -129,6 +149,7 @@ void TypeCharacterCommand::undo()
 	for (int c=0; c<40; c++)
 		m_teletextDocument->currentSubPage()->setCharacter(m_row, c, m_oldRowContents[c]);
 
+	updateMargins();
 	m_teletextDocument->moveCursor(m_row, m_columnStart);
 	emit m_teletextDocument->contentsChanged();
 }
@@ -203,10 +224,10 @@ BackspaceKeyCommand::BackspaceKeyCommand(TeletextDocument *teletextDocument, boo
 {
 	m_columnStart = m_column - 1;
 
-	if (m_columnStart == -1) {
-		m_columnStart = 39;
-		if (--m_row == 0)
-			m_row = 24;
+	if (m_columnStart == m_marginLeft-1) {
+		m_columnStart = m_marginRight;
+		if (--m_row == m_marginTop-1)
+			m_row = m_marginBottom;
 	}
 	m_columnEnd = m_columnStart;
 	m_insertMode = insertMode;
@@ -224,9 +245,9 @@ void BackspaceKeyCommand::redo()
 	if (m_firstDo) {
 		if (m_insertMode) {
 			// Insert - Move characters leftwards and put a space on the far right
-			for (int c=m_columnEnd; c<39; c++)
+			for (int c=m_columnEnd; c<m_marginRight; c++)
 				m_newRowContents[c] = m_newRowContents[c+1];
-			m_newRowContents[39] = 0x20;
+			m_newRowContents[m_marginRight] = 0x20;
 		} else
 			// Replace - Overwrite backspaced character with a space
 			m_newRowContents[m_columnEnd] = 0x20;
@@ -236,6 +257,7 @@ void BackspaceKeyCommand::redo()
 	for (int c=0; c<40; c++)
 		m_teletextDocument->currentSubPage()->setCharacter(m_row, c, m_newRowContents[c]);
 
+	updateMargins();
 	m_teletextDocument->moveCursor(m_row, m_columnEnd);
 	emit m_teletextDocument->contentsChanged();
 }
@@ -247,6 +269,7 @@ void BackspaceKeyCommand::undo()
 	for (int c=0; c<40; c++)
 		m_teletextDocument->currentSubPage()->setCharacter(m_row, c, m_oldRowContents[c]);
 
+	updateMargins();
 	m_teletextDocument->moveCursor(m_row, m_columnStart);
 	m_teletextDocument->cursorRight();
 	emit m_teletextDocument->contentsChanged();
@@ -283,13 +306,14 @@ void DeleteKeyCommand::redo()
 	m_teletextDocument->selectSubPageIndex(m_subPageIndex);
 
 	// Move characters leftwards and put a space on the far right
-	for (int c=m_column; c<39; c++)
+	for (int c=m_column; c<m_marginRight; c++)
 		m_newRowContents[c] = m_newRowContents[c+1];
-	m_newRowContents[39] = 0x20;
+	m_newRowContents[m_marginRight] = 0x20;
 
 	for (int c=0; c<40; c++)
 		m_teletextDocument->currentSubPage()->setCharacter(m_row, c, m_newRowContents[c]);
 
+	updateMargins();
 	m_teletextDocument->moveCursor(m_row, m_column);
 	emit m_teletextDocument->contentsChanged();
 }
@@ -301,6 +325,7 @@ void DeleteKeyCommand::undo()
 	for (int c=0; c<40; c++)
 		m_teletextDocument->currentSubPage()->setCharacter(m_row, c, m_oldRowContents[c]);
 
+	updateMargins();
 	m_teletextDocument->moveCursor(m_row, m_column);
 	emit m_teletextDocument->contentsChanged();
 }
@@ -504,6 +529,8 @@ DitherMosaicsCommand::DitherMosaicsCommand(TeletextDocument *teletextDocument, c
 InsertRowCommand::InsertRowCommand(TeletextDocument *teletextDocument, bool copyRow, QUndoCommand *parent) : LevelOneCommand(teletextDocument, parent)
 {
 	m_copyRow = copyRow;
+	// This ensures we don't affect the FLOF row
+	m_marginAffectedBottom = m_marginBottom == 24 ? 23 : m_marginBottom;
 
 	if (m_copyRow)
 		setText(QObject::tr("insert copy row"));
@@ -514,17 +541,18 @@ InsertRowCommand::InsertRowCommand(TeletextDocument *teletextDocument, bool copy
 void InsertRowCommand::redo()
 {
 	m_teletextDocument->selectSubPageIndex(m_subPageIndex);
+	updateMargins();
 	m_teletextDocument->moveCursor(m_row, -1);
 	// Store copy of the bottom row we're about to push out, for undo
 	for (int c=0; c<40; c++)
-		m_deletedBottomRow[c] = m_teletextDocument->currentSubPage()->character(23, c);
-	// Move lines below the inserting row downwards without affecting the FastText row
-	for (int r=22; r>=m_row; r--)
-		for (int c=0; c<40; c++)
+		m_deletedBottomRow[c] = m_teletextDocument->currentSubPage()->character(m_marginAffectedBottom, c);
+	// Move lines below the inserting row downwards
+	for (int r=m_marginAffectedBottom-1; r>=m_row; r--)
+		for (int c=m_marginLeft; c<=m_marginRight; c++)
 			m_teletextDocument->currentSubPage()->setCharacter(r+1, c, m_teletextDocument->currentSubPage()->character(r, c));
 	if (!m_copyRow)
 		// The above movement leaves a duplicate of the current row, so blank it if requested
-		for (int c=0; c<40; c++)
+		for (int c=m_marginLeft; c<=m_marginRight; c++)
 			m_teletextDocument->currentSubPage()->setCharacter(m_row, c, ' ');
 
 	emit m_teletextDocument->contentsChanged();
@@ -533,14 +561,15 @@ void InsertRowCommand::redo()
 void InsertRowCommand::undo()
 {
 	m_teletextDocument->selectSubPageIndex(m_subPageIndex);
+	updateMargins();
 	m_teletextDocument->moveCursor(m_row, -1);
-	// Move lines below the deleting row upwards without affecting the FastText row
-	for (int r=m_row; r<23; r++)
-		for (int c=0; c<40; c++)
+	// Move lines below the deleting row upwards
+	for (int r=m_row; r<m_marginAffectedBottom; r++)
+		for (int c=m_marginLeft; c<=m_marginRight; c++)
 			m_teletextDocument->currentSubPage()->setCharacter(r, c, m_teletextDocument->currentSubPage()->character(r+1, c));
 	// Now repair the bottom row we pushed out
-	for (int c=0; c<40; c++)
-		m_teletextDocument->currentSubPage()->setCharacter(23, c, m_deletedBottomRow[c]);
+	for (int c=m_marginLeft; c<=m_marginRight; c++)
+		m_teletextDocument->currentSubPage()->setCharacter(m_marginAffectedBottom, c, m_deletedBottomRow[c]);
 
 	emit m_teletextDocument->contentsChanged();
 }
@@ -548,23 +577,27 @@ void InsertRowCommand::undo()
 
 DeleteRowCommand::DeleteRowCommand(TeletextDocument *teletextDocument, QUndoCommand *parent) : LevelOneCommand(teletextDocument, parent)
 {
+	// This ensures we don't affect the FLOF row
+	m_marginAffectedBottom = m_marginBottom == 24 ? 23 : m_marginBottom;
+
 	setText(QObject::tr("delete row"));
 }
 
 void DeleteRowCommand::redo()
 {
 	m_teletextDocument->selectSubPageIndex(m_subPageIndex);
+	updateMargins();
 	m_teletextDocument->moveCursor(m_row, -1);
 	// Store copy of the row we're going to delete, for undo
 	for (int c=0; c<40; c++)
 		m_deletedRow[c] = m_teletextDocument->currentSubPage()->character(m_row, c);
-	// Move lines below the deleting row upwards without affecting the FastText row
-	for (int r=m_row; r<23; r++)
-		for (int c=0; c<40; c++)
+	// Move lines below the deleting row upwards
+	for (int r=m_row; r<m_marginAffectedBottom; r++)
+		for (int c=m_marginLeft; c<=m_marginRight; c++)
 			m_teletextDocument->currentSubPage()->setCharacter(r, c, m_teletextDocument->currentSubPage()->character(r+1, c));
 	// If we deleted the FastText row blank that row, otherwise blank the last row
-	int blankingRow = (m_row < 24) ? 23 : 24;
-		for (int c=0; c<40; c++)
+	int blankingRow = (m_row < 24) ? m_marginAffectedBottom : 24;
+		for (int c=m_marginLeft; c<=m_marginRight; c++)
 			m_teletextDocument->currentSubPage()->setCharacter(blankingRow, c, ' ');
 
 	emit m_teletextDocument->contentsChanged();
@@ -573,13 +606,14 @@ void DeleteRowCommand::redo()
 void DeleteRowCommand::undo()
 {
 	m_teletextDocument->selectSubPageIndex(m_subPageIndex);
+	updateMargins();
 	m_teletextDocument->moveCursor(m_row, -1);
-	// Move lines below the inserting row downwards without affecting the FastText row
-	for (int r=22; r>=m_row; r--)
-		for (int c=0; c<40; c++)
+	// Move lines below the inserting row downwards
+	for (int r=m_marginAffectedBottom-1; r>=m_row; r--)
+		for (int c=m_marginLeft; c<=m_marginRight; c++)
 			m_teletextDocument->currentSubPage()->setCharacter(r+1, c, m_teletextDocument->currentSubPage()->character(r, c));
 	// Now repair the row we deleted
-	for (int c=0; c<40; c++)
+	for (int c=m_marginLeft; c<=m_marginRight; c++)
 		m_teletextDocument->currentSubPage()->setCharacter(m_row, c, m_deletedRow[c]);
 
 	emit m_teletextDocument->contentsChanged();
@@ -678,7 +712,7 @@ PasteCommand::PasteCommand(TeletextDocument *teletextDocument, int pageCharSet, 
 		// Plain text
 		m_plainText = true;
 
-		const int rightColumn = m_selectionActive ? m_pasteRightColumn : 39;
+		const int rightColumn = m_selectionActive ? m_pasteRightColumn : m_marginRight;
 
 		// Parse line-feeds in the clipboard data
 		QStringList plainTextData = mimeData->text().split(QRegularExpression("\n|\r\n|\r"));
@@ -689,17 +723,17 @@ PasteCommand::PasteCommand(TeletextDocument *teletextDocument, int pageCharSet, 
 			bool wrappingNeeded = false;
 
 			if (!m_selectionActive) {
-				// If selection is NOT active, use the full width of the page to paste.
-				// The second and subsequent lines will start at column 1
-				m_pasteLeftColumn = 1;
+				// If selection is NOT active, make the second and subsequent lines
+				// avoid column zero.
+				m_pasteLeftColumn = qMax(1, m_marginLeft);
 
 				// Check if first word in the first line will fit from the cursor position
 				bool firstWordFits = true;
 				const int firstSpace = plainTextData.at(0).indexOf(' ');
 
-				if (firstSpace == -1 && m_column + plainTextData.at(0).size() > 40)
+				if (firstSpace == -1 && m_column + plainTextData.at(0).size() > m_marginRight + 1)
 					firstWordFits = false; // Only one word in first line, and it won't fit
-				else if (m_column + firstSpace > 40)
+				else if (m_column + firstSpace > m_marginRight + 1)
 					firstWordFits = false; // First word in first line won't fit
 
 				// If the first word WILL fit at the cursor position, pad the first line
@@ -891,7 +925,7 @@ void PasteCommand::redo()
 		arrayC = 0;
 		for (int c=m_pasteLeftColumn; c<=m_pasteRightColumn; c++)
 			// Guard against size of pasted block going beyond last line or column
-			if (r < 25 && c < 40) {
+			if (r <= m_marginBottom && c <= m_marginRight) {
 				// Check for 0xff bytes using "-1"
 				// gcc complains about "comparision always true due to limited range"
 				if (m_pastingCharacters.at(arrayR).at(arrayC) != -1)
@@ -921,12 +955,13 @@ void PasteCommand::redo()
 	}
 
 	emit m_teletextDocument->contentsChanged();
+	updateMargins();
 
 	if (m_selectionActive) {
 		m_teletextDocument->setSelectionCorner(m_selectionCornerRow, m_selectionCornerColumn);
 		m_teletextDocument->moveCursor(m_row, m_column, true);
 	} else {
-		m_teletextDocument->moveCursor(m_row, qMin(m_column+m_clipboardDataWidth-1, 39));
+		m_teletextDocument->moveCursor(m_row, qMin(m_column+m_clipboardDataWidth-1, m_marginRight));
 		m_teletextDocument->cursorRight();
 	}
 }
@@ -941,6 +976,7 @@ void PasteCommand::undo()
 	retrieveCharacters(m_pasteTopRow, m_pasteLeftColumn, m_oldCharacters);
 
 	emit m_teletextDocument->contentsChanged();
+	updateMargins();
 
 	if (!m_selectionActive)
 		m_teletextDocument->moveCursor(m_row, m_column);

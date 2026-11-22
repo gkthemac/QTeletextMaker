@@ -76,6 +76,7 @@ private slots:
 	void updateRecentFileActions();
 	void clearRecentFiles();
 	void updateExportAutoAction();
+	void updateMarginAction();
 	void openRecentFile();
 	void about();
 	void updatePageWidgets();
@@ -144,6 +145,7 @@ private:
 	QAction *m_recentFileActs[m_MaxRecentFiles];
 	QAction *m_recentFileSubMenuAct;
 	QAction *m_exportAutoAct;
+	QAction *m_marginAct;
 	QAction *m_deleteSubPageAction;
 	QAction *m_rowZeroAct;
 	QAction *m_borderActs[3];

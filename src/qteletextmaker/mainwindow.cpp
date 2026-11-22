@@ -467,6 +467,7 @@ void MainWindow::init()
 
 	connect(m_textWidget->document(), &TeletextDocument::cursorMoved, this, &MainWindow::updateCursorPosition);
 	connect(m_textWidget->document(), &TeletextDocument::selectionMoved, m_textScene, &LevelOneScene::updateSelection);
+	connect(m_textWidget->document(), &TeletextDocument::marginChanged, m_textScene, &LevelOneScene::updateMargin);
 	connect(m_textWidget->document()->undoStack(), &QUndoStack::cleanChanged, this, [=]() { setWindowModified(!m_textWidget->document()->undoStack()->isClean()); } );
 	connect(m_textWidget->document(), &TeletextDocument::aboutToChangeSubPage, m_x26DockWidget, &X26DockWidget::unloadX26List);
 	connect(m_textWidget->document(), &TeletextDocument::subPageSelected, this, &MainWindow::updatePageWidgets);
@@ -604,6 +605,11 @@ void MainWindow::createActions()
 	QToolBar *editToolBar = addToolBar(tr("Edit"));
 	editToolBar->setObjectName("editToolBar");
 
+	connect(editMenu, &QMenu::aboutToShow, this, &MainWindow::updateMarginAction);
+	// A bodge to ensure the Set Margin key shortcut always works
+	// even if selection is made by Shift+ArrowKeys
+	connect(editMenu, &QMenu::aboutToHide, this, [=]() { m_marginAct->setEnabled(true); });
+
 	const QIcon undoIcon = QIcon::fromTheme("edit-undo", QIcon(":/images/undo.png"));
 	QAction *undoAction = m_textWidget->document()->undoStack()->createUndoAction(this, tr("&Undo"));
 	undoAction->setIcon(undoIcon);
@@ -659,6 +665,16 @@ void MainWindow::createActions()
 
 	editMenu->addSeparator();
 #endif // !QT_NO_CLIPBOARD
+
+	const QIcon marginIcon = QIcon::fromTheme("trim-margins");
+	m_marginAct = new QAction(marginIcon, tr("Margins"), this);
+	m_marginAct->setCheckable(true);
+	m_marginAct->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_M));
+	m_marginAct->setStatusTip(tr("Set editing margins to selection"));
+	connect(m_marginAct, &QAction::triggered, [=]() { m_textWidget->document()->setMarginsToSelection(); } );
+	editMenu->addAction(m_marginAct);
+
+	editMenu->addSeparator();
 
 	QAction *insertBlankRowAct = editMenu->addAction(tr("Insert blank row"));
 	insertBlankRowAct->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_I));
@@ -1417,6 +1433,12 @@ void MainWindow::updateExportAutoAction()
 
 	m_exportAutoAct->setText(tr("Overwrite &%1").arg(MainWindow::strippedName(m_exportAutoFileName)));
 	m_exportAutoAct->setEnabled(true);
+}
+
+void MainWindow::updateMarginAction()
+{
+	m_marginAct->setEnabled(m_textWidget->document()->selectionActive() || m_textWidget->document()->marginActive() || m_textWidget->document()->previousMarginAvail());
+	m_marginAct->setChecked(m_textWidget->document()->marginActive());
 }
 
 void MainWindow::openRecentFile()
