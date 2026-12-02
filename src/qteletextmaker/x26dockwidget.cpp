@@ -224,7 +224,7 @@ X26DockWidget::X26DockWidget(TeletextWidget *parent): QDockWidget(parent)
 	m_colourComboBox = new QComboBox;
 	m_colourComboBox->setModel(m_parentMainWidget->document()->clutModel());
 	colourAndRowLayout->addWidget(m_colourComboBox);
-	connect(m_colourComboBox, QOverload<int>::of(&QComboBox::activated), this, [=](const int value) { updateModelFromCookedWidget(value, Qt::UserRole+1); } );
+	connect(m_colourComboBox, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [=](const int value) { updateModelFromCookedWidget(value, Qt::UserRole+1); } );
 
 	m_fullRowColourThisRowOnlyRadioButton = new QRadioButton(tr("This row only"));
 	m_fullRowColourDownToBottomRadioButton = new QRadioButton(tr("Down to bottom"));
@@ -242,7 +242,7 @@ X26DockWidget::X26DockWidget(TeletextWidget *parent): QDockWidget(parent)
 	m_characterCodeComboBox = new QComboBox;
 	m_characterCodeComboBox->setModel(&m_characterListModel);
 	characterCodeLayout->addWidget(m_characterCodeComboBox);
-	connect(m_characterCodeComboBox, QOverload<int>::of(&QComboBox::activated), this, [=](const int value) { updateModelFromCookedWidget(value+32, Qt::UserRole+1); } );
+	connect(m_characterCodeComboBox, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [=](const int value) { updateModelFromCookedWidget(value+32, Qt::UserRole+1); } );
 
 	// Index 3 - Flash rate and phase
 	QHBoxLayout *flashModeRateLayout = new QHBoxLayout;
@@ -253,7 +253,7 @@ X26DockWidget::X26DockWidget(TeletextWidget *parent): QDockWidget(parent)
 	m_flashModeComboBox->addItem(tr("Invert"));
 	m_flashModeComboBox->addItem(tr("Adjacent CLUT"));
 	flashModeRateLayout->addWidget(m_flashModeComboBox);
-	connect(m_flashModeComboBox, QOverload<int>::of(&QComboBox::activated), this, [=](const int value) { updateModelFromCookedWidget(value, Qt::UserRole+1); } );
+	connect(m_flashModeComboBox, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [=](const int value) { updateModelFromCookedWidget(value, Qt::UserRole+1); } );
 
 	m_flashRateComboBox = new QComboBox;
 	m_flashRateComboBox->addItem(tr("Slow 1Hz"));
@@ -263,7 +263,7 @@ X26DockWidget::X26DockWidget(TeletextWidget *parent): QDockWidget(parent)
 	m_flashRateComboBox->addItem(tr("Fast 2Hz inc/right"));
 	m_flashRateComboBox->addItem(tr("Fast 2Hz dec/left"));
 	flashModeRateLayout->addWidget(m_flashRateComboBox);
-	connect(m_flashRateComboBox, QOverload<int>::of(&QComboBox::activated), this, [=](const int value) { updateModelFromCookedWidget(value, Qt::UserRole+2); } );
+	connect(m_flashRateComboBox, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [=](const int value) { updateModelFromCookedWidget(value, Qt::UserRole+2); } );
 
 	// Index 4 - Display attributes
 	QHBoxLayout *displayAttributesLayout = new QHBoxLayout;
@@ -274,7 +274,7 @@ X26DockWidget::X26DockWidget(TeletextWidget *parent): QDockWidget(parent)
 	m_textSizeComboBox->addItem(tr("Double width"));
 	m_textSizeComboBox->addItem(tr("Double size"));
 	displayAttributesLayout->addWidget(m_textSizeComboBox);
-	connect(m_textSizeComboBox, QOverload<int>::of(&QComboBox::activated), this, [=](const int value) { updateModelFromCookedWidget(value, Qt::UserRole+1); } );
+	connect(m_textSizeComboBox, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [=](const int value) { updateModelFromCookedWidget(value, Qt::UserRole+1); } );
 
 	m_displayAttributeBoxingCheckBox = new QCheckBox(tr("Box/Win"));
 	m_displayAttributeConcealCheckBox = new QCheckBox(tr("Conceal"));
@@ -594,6 +594,8 @@ X26DockWidget::X26DockWidget(TeletextWidget *parent): QDockWidget(parent)
 	connect(m_x26View, &QWidget::customContextMenuRequested, this, &X26DockWidget::customMenuRequested);
 
 	connect(m_x26View->selectionModel(), &QItemSelectionModel::currentRowChanged, this, &X26DockWidget::rowSelected);
+
+	m_x26View->installEventFilter(this);
 }
 
 void X26DockWidget::keyPressEvent(QKeyEvent *event)
@@ -608,6 +610,162 @@ void X26DockWidget::keyPressEvent(QKeyEvent *event)
 		default:
 			QWidget::keyPressEvent(event);
 	}
+}
+
+bool X26DockWidget::eventFilter(QObject *watched, QEvent *event)
+{
+	if (watched != m_x26View)
+		return QDockWidget::eventFilter(watched, event);
+
+	if (event->type() != QEvent::KeyPress)
+		return false;
+
+	switch (static_cast<QKeyEvent *>(event)->key()) {
+		case Qt::Key_Up:
+			if (static_cast<QKeyEvent *>(event)->modifiers() == Qt::ControlModifier) {
+				if (m_tripletParameterStackedLayout->currentIndex() < 2 && m_cookedRowSpinBox->isEnabled())
+					m_cookedRowSpinBox->setValue(m_cookedRowSpinBox->value()-1);
+				return true;
+			}
+			break;
+		case Qt::Key_Down:
+			if (static_cast<QKeyEvent *>(event)->modifiers() == Qt::ControlModifier) {
+				if (m_tripletParameterStackedLayout->currentIndex() < 2 && m_cookedRowSpinBox->isEnabled())
+					m_cookedRowSpinBox->setValue(m_cookedRowSpinBox->value()+1);
+				return true;
+			}
+			break;
+		case Qt::Key_Left:
+			if (m_cookedColumnSpinBox->isEnabled())
+				m_cookedColumnSpinBox->setValue(m_cookedColumnSpinBox->value()-1);
+			return true;
+		case Qt::Key_Right:
+			if (m_cookedColumnSpinBox->isEnabled())
+				m_cookedColumnSpinBox->setValue(m_cookedColumnSpinBox->value()+1);
+			return true;
+		case Qt::Key_Return:
+		case Qt::Key_Enter:
+			m_cookedModeMenu->popup(m_cookedModePushButton->mapToGlobal(QPoint(0, m_cookedModePushButton->height())));
+			return true;
+		case Qt::Key_Plus:
+			switch (m_tripletParameterStackedLayout->currentIndex()) {
+				case 1:
+					m_colourComboBox->setCurrentIndex(m_colourComboBox->currentIndex() == 31 ? 0 : m_colourComboBox->currentIndex()+1);
+					return true;
+				case 2:
+					m_characterCodeComboBox->setCurrentIndex(m_characterCodeComboBox->currentIndex() == 95 ? 0 : m_characterCodeComboBox->currentIndex()+1);
+					return true;
+				case 4:
+					m_textSizeComboBox->setCurrentIndex(m_textSizeComboBox->currentIndex() == 3 ? 0 : m_textSizeComboBox->currentIndex()+1);
+					return true;
+				case 6:
+					m_DRCSModeSubPageSpinBox->setValue(m_DRCSModeSubPageSpinBox->value()+1);
+					return true;
+				case 7:
+					m_DRCSCharacterCodeSpinBox->setValue(m_DRCSCharacterCodeSpinBox->value()+1);
+					return true;
+				case 8:
+					m_fontStyleRowsSpinBox->setValue(m_fontStyleRowsSpinBox->value()+1);
+					return true;
+				case 9:
+					m_reservedPDCSpinBox->setValue(m_reservedPDCSpinBox->value()+1);
+					return true;
+			}
+			break;
+		case Qt::Key_Minus:
+			switch (m_tripletParameterStackedLayout->currentIndex()) {
+				case 1:
+					m_colourComboBox->setCurrentIndex(m_colourComboBox->currentIndex() == 0 ? 31 : m_colourComboBox->currentIndex()-1);
+					return true;
+				case 2:
+					m_characterCodeComboBox->setCurrentIndex(m_characterCodeComboBox->currentIndex() == 0 ? 95 : m_characterCodeComboBox->currentIndex()-1);
+					return true;
+				case 4:
+					m_textSizeComboBox->setCurrentIndex(m_textSizeComboBox->currentIndex() == 0 ? 3 : m_textSizeComboBox->currentIndex()-1);
+					return true;
+				case 6:
+					m_DRCSModeSubPageSpinBox->setValue(m_DRCSModeSubPageSpinBox->value()-1);
+					return true;
+				case 7:
+					m_DRCSCharacterCodeSpinBox->setValue(m_DRCSCharacterCodeSpinBox->value()-1);
+					return true;
+				case 8:
+					m_fontStyleRowsSpinBox->setValue(m_fontStyleRowsSpinBox->value()-1);
+					return true;
+				case 9:
+					m_reservedPDCSpinBox->setValue(m_reservedPDCSpinBox->value()-1);
+					return true;
+			}
+			break;
+		case Qt::Key_1:
+			switch (m_tripletParameterStackedLayout->currentIndex()) {
+				case 1:
+					m_fullRowColourThisRowOnlyRadioButton->click();
+					break;
+				case 3:
+					m_flashModeComboBox->setCurrentIndex(m_flashModeComboBox->currentIndex() == 3 ? 0 : m_flashModeComboBox->currentIndex()+1);
+					break;
+				case 4:
+					m_displayAttributeBoxingCheckBox->setChecked(!m_displayAttributeBoxingCheckBox->isChecked());
+					break;
+				case 6:
+					m_DRCSModeGlobalRadioButton->click();
+					break;
+				case 7:
+					m_DRCSCharacterGlobalRadioButton->click();
+					break;
+				case 8:
+					m_fontStyleProportionalCheckBox->setChecked(!m_fontStyleProportionalCheckBox->isChecked());
+					break;
+				case 10:
+					m_terminationMarkerPageTypeComboBox->setCurrentIndex(m_terminationMarkerPageTypeComboBox->currentIndex() == 3 ? 0 : m_terminationMarkerPageTypeComboBox->currentIndex()+1);
+					break;
+			}
+			return true;
+		case Qt::Key_2:
+			switch (m_tripletParameterStackedLayout->currentIndex()) {
+				case 1:
+					m_fullRowColourDownToBottomRadioButton->click();
+					break;
+				case 3:
+					m_flashRateComboBox->setCurrentIndex(m_flashRateComboBox->currentIndex() == 5 ? 0 : m_flashRateComboBox->currentIndex()+1);
+					break;
+				case 4:
+					m_displayAttributeConcealCheckBox->setChecked(!m_displayAttributeConcealCheckBox->isChecked());
+					break;
+				case 6:
+					m_DRCSModeNormalRadioButton->click();
+					break;
+				case 7:
+					m_DRCSCharacterNormalRadioButton->click();
+					break;
+				case 8:
+					m_fontStyleBoldCheckBox->setChecked(!m_fontStyleBoldCheckBox->isChecked());
+					break;
+				case 10:
+					m_terminationMarkerMoreFollowsCheckBox->setChecked(!m_terminationMarkerMoreFollowsCheckBox->isChecked());
+					break;
+			}
+			return true;
+		case Qt::Key_3:
+			switch (m_tripletParameterStackedLayout->currentIndex()) {
+				case 4:
+					m_displayAttributeInvertCheckBox->setChecked(!m_displayAttributeInvertCheckBox->isChecked());
+					break;
+				case 6:
+					m_DRCSModeRequiredAtLevelsComboBox->setCurrentIndex(m_DRCSModeRequiredAtLevelsComboBox->currentIndex() == 2 ? 0 : m_DRCSModeRequiredAtLevelsComboBox->currentIndex()+1);
+					break;
+				case 8:
+					m_fontStyleItalicCheckBox->setChecked(!m_fontStyleItalicCheckBox->isChecked());
+					break;
+			}
+			return true;
+		case Qt::Key_4:
+			if (m_tripletParameterStackedLayout->currentIndex() == 4)
+				m_displayAttributeUnderlineCheckBox->setChecked(!m_displayAttributeUnderlineCheckBox->isChecked());
+			return true;
+	}
+	return false;
 }
 
 void X26DockWidget::selectX26ListRow(int row)

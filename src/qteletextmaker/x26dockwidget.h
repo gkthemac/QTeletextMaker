@@ -124,6 +124,7 @@ private:
 
 	TeletextWidget *m_parentMainWidget;
 
+	bool eventFilter(QObject *watched, QEvent *event);
 	void disableTripletWidgets();
 
 };
