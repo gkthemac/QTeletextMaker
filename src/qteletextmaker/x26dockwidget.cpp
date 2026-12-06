@@ -1262,9 +1262,10 @@ void X26DockWidget::insertTripletCopy()
 {
 	QModelIndex index = m_x26View->currentIndex();
 
-	if (index.isValid())
+	if (index.isValid()) {
 		m_x26Model->insertRow(index.row(), QModelIndex());
-	else
+		selectX26ListRow(index.row()+1);
+	} else
 		// No existing triplet to copy, so insert a Termination Marker
 		m_x26Model->insertRows(0, 1, QModelIndex(), X26Triplet(63, 31, 7));
 }
