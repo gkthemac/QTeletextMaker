@@ -298,17 +298,17 @@ DeleteKeyCommand::DeleteKeyCommand(TeletextDocument *teletextDocument, QUndoComm
 	for (int c=0; c<40; c++)
 		m_oldRowContents[c] = m_newRowContents[c] = m_teletextDocument->currentSubPage()->character(m_row, c);
 
+	// Move characters leftwards and put a space on the far right
+	for (int c=m_column; c<m_marginRight; c++)
+		m_newRowContents[c] = m_newRowContents[c+1];
+	m_newRowContents[m_marginRight] = 0x20;
+
 	setText(QObject::tr("delete"));
 }
 
 void DeleteKeyCommand::redo()
 {
 	m_teletextDocument->selectSubPageIndex(m_subPageIndex);
-
-	// Move characters leftwards and put a space on the far right
-	for (int c=m_column; c<m_marginRight; c++)
-		m_newRowContents[c] = m_newRowContents[c+1];
-	m_newRowContents[m_marginRight] = 0x20;
 
 	for (int c=0; c<40; c++)
 		m_teletextDocument->currentSubPage()->setCharacter(m_row, c, m_newRowContents[c]);
