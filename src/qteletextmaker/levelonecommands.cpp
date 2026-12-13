@@ -48,6 +48,11 @@ LevelOneCommand::LevelOneCommand(TeletextDocument *teletextDocument, QUndoComman
 	m_firstDo = true;
 }
 
+bool LevelOneCommand::compareMargins(const LevelOneCommand *newerCommand) const
+{
+	return m_marginActive == newerCommand->m_marginActive && m_marginTop == newerCommand->m_marginTop && m_marginBottom == newerCommand->m_marginBottom && m_marginLeft == newerCommand->m_marginLeft && m_marginRight == newerCommand->m_marginRight;
+}
+
 void LevelOneCommand::updateMargins()
 {
 	if (m_teletextDocument->marginActive() == m_marginActive && m_teletextDocument->marginTopRow() == m_marginTop && m_teletextDocument->marginBottomRow() == m_marginBottom && m_teletextDocument->marginLeftColumn() == m_marginLeft && m_teletextDocument->marginRightColumn() == m_marginRight)
@@ -160,6 +165,9 @@ bool TypeCharacterCommand::mergeWith(const QUndoCommand *command)
 
 	// Has to be the next typed column on the same row
 	if (m_subPageIndex != newerCommand->m_subPageIndex || m_row != newerCommand->m_row || m_columnEnd != newerCommand->m_columnEnd-1)
+		return false;
+
+	if (!compareMargins(newerCommand))
 		return false;
 
 	m_columnEnd = newerCommand->m_columnEnd;
@@ -283,6 +291,9 @@ bool BackspaceKeyCommand::mergeWith(const QUndoCommand *command)
 	if (m_subPageIndex != newerCommand->m_subPageIndex || m_row != newerCommand->m_row || m_columnEnd != newerCommand->m_columnEnd+1)
 		return false;
 
+	if (!compareMargins(newerCommand))
+		return false;
+
 	// For backspacing m_columnStart is where we began backspacing and m_columnEnd is where we ended backspacing
 	// so m_columnEnd will be less than m_columnStart
 	m_columnEnd = newerCommand->m_columnEnd;
@@ -335,6 +346,9 @@ bool DeleteKeyCommand::mergeWith(const QUndoCommand *command)
 	const DeleteKeyCommand *newerCommand = static_cast<const DeleteKeyCommand *>(command);
 
 	if (m_subPageIndex != newerCommand->m_subPageIndex || m_row != newerCommand->m_row || m_column != newerCommand->m_column)
+		return false;
+
+	if (!compareMargins(newerCommand))
 		return false;
 
 	for (int c=0; c<40; c++)

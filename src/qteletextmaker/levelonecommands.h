@@ -35,6 +35,7 @@ protected:
 	QByteArrayList storeCharacters(int topRow, int leftColumn, int bottomRow, int rightColumn);
 	void retrieveCharacters(int topRow, int leftColumn, const QByteArrayList &oldChars);
 	void updateMargins();
+	bool compareMargins(const LevelOneCommand *newerCommand) const;
 
 	TeletextDocument *m_teletextDocument;
 	int m_subPageIndex, m_row, m_column;
