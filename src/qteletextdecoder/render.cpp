@@ -24,6 +24,12 @@
 #include <QPainter>
 #include <QPixmap>
 
+#ifdef Q_OS_WIN
+#include <QApplication>
+#include <QPalette>
+#include <QStyle>
+#endif
+
 #include "render.h"
 
 #include "decode.h"
@@ -60,6 +66,15 @@ QImage *TeletextFontBitmap::image() const
 
 QPixmap TeletextFontBitmap::charBitmap(int c, int s) const
 {
+	// Qt's Windows 11 style seems to get the QBitmap foreground colour wrong in various widgets
+	// resulting in invisible glyphs. This workaround explicitly colours in the glyph.
+#ifdef Q_OS_WIN
+	if (QApplication::style()->name() == "windows11") {
+		s_fontImage->setColorTable(QList<QRgb>{ 0x00000000, QApplication::palette().color(QPalette::WindowText).rgb() });
+		return QPixmap::fromImage(s_fontImage->copy((c-32)*12, s*10, 12, 10));
+	}
+#endif
+
 	return s_fontBitmap->copy((c-32)*12, s*10, 12, 10);
 }
 
